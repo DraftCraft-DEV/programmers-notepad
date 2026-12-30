@@ -20,7 +20,7 @@
 #endif
 
 // Change these values to use different versions
-#define WINVER			0x0500	// Changed to allow CDotNetTabCtrl to compile with COLOR_HOTLIGHT
+#define WINVER			0x0600	// Changed to allow CDotNetTabCtrl to compile with COLOR_HOTLIGHT
 #define _WIN32_WINNT	0x0600
 #define _WIN32_IE		0x0600
 #define _RICHEDIT_VER	0x0100
@@ -29,6 +29,7 @@
 #pragma warning( disable: 4100 )
 
 // Disable the CRT deprecation warnings in VS 2005
+#define _SILENCE_STDEXT_HASH_DEPRECATION_WARNINGS
 #define _CRT_SECURE_NO_DEPRECATE
 #define _SCL_SECURE_NO_DEPRECATE
 #define _CRT_SECURE_NO_WARNINGS
@@ -89,6 +90,12 @@ typedef std::basic_string<TCHAR> tstring;
 
 //Boosty Goodness
 #include <boost/config.hpp>
+
+// Boost 1.57 relies on std::fpos internals that newer Visual C++ libraries removed.
+#if defined(_MSC_VER) && _MSC_VER >= 1910
+	#include <boost/iostreams/detail/config/fpos.hpp>
+	#undef BOOST_IOSTREAMS_HAS_DINKUMWARE_FPOS
+#endif
 #include <boost/foreach.hpp>
 #include <boost/function.hpp>
 #include <boost/shared_ptr.hpp>

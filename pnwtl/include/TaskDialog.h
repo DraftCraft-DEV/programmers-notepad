@@ -99,6 +99,14 @@ typedef struct
 
 #endif // _WIN32_WINNT
 
+// The Windows SDK has the TD_ icons but not these:
+#if _WIN32_WINNT >= 0x0600 && !defined(TDT_WARNING_ICON)
+#define TDT_WARNING_ICON         MAKEINTRESOURCE(-1)
+#define TDT_ERROR_ICON           MAKEINTRESOURCE(-2)
+#define TDT_INFORMATION_ICON     MAKEINTRESOURCE(-3)
+#define TDT_SHIELD_ICON          MAKEINTRESOURCE(-4)
+#endif
+
 #if _WIN32_WINNT < 0x0600 && !defined(TD_WARNING_ICON)
 
 #ifdef _WIN32
