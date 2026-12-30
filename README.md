@@ -26,3 +26,5 @@ Programmer's Notepad 2 is Copyright (c) 2002-2016 Simon Steele, under the licenc
 ## Getting Started
 
 Clone the tree, then see the [Build Instructions](http://pnotepad.org/docs/dev/how_to_compile_pn/)
+
+This version was built with Visual Studio Build Tools 2022 (toolset v143, with ATL), WTL 9.0.4140 and Boost 1.57.0. `pnwtl/properties/pn.props` says where it expects WTL and Boost. Only the `pn` and `scintilla` projects have been built and tested, in Win32 Release.
