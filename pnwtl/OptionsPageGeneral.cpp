@@ -76,7 +76,7 @@ void COptionsPageGeneral::OnInitialise()
 
 	OPTIONS->EndGroupOperation();
 
-	m_bCheckForUpdates = OPTIONS->Get(PNSK_GENERAL, _T("CheckForUpdates"), true);
+	m_bCheckForUpdates = OPTIONS->Get(PNSK_GENERAL, _T("CheckForUpdates"), false);
 	m_bWantTestingUpdates = OPTIONS->Get(PNSK_GENERAL, _T("CheckForUnstableUpdates"), false);
 
 	m_bBackupOnSave = OPTIONS->Get(PNSK_GENERAL, _T("BackupOnSave"), false);

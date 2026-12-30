@@ -15,6 +15,8 @@ This is an unofficial continuation of Simon Steele's [Programmer's Notepad](http
 
 - **Find and replace across all open documents.** The Replace dialog had an "All open documents" option that never worked. Replace and Replace All now use it. Read-only documents are skipped, nothing is saved for you, and each document can be undone in one step.
 - Find Next across all open documents no longer flicks through every tab or shows extra messages.
+- Replace always starts on "In selection" when whole lines are selected.
+- The daily update check is off unless you turn it on, because it offers the original version, which does not have these changes.
 
 ## Credits
 
