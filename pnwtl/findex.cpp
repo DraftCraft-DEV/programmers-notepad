@@ -1227,7 +1227,8 @@ void CFindExDialog::updateLayout()
 
 bool CFindExDialog::selectionIsWholeLine(CTextView* textView)
 {
-	int selLength = textView->GetSelLength();
+	// GetSelLength() is only updated when the editor repaints, so ask for the selection itself.
+	int selLength = textView->GetSelectionEnd() - textView->GetSelectionStart();
 	bool bShouldReplaceInSel = false;
 	if(selLength > 1024)
 	{
