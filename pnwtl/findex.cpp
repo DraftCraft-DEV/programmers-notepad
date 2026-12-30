@@ -222,14 +222,14 @@ LRESULT CFindExDialog::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*l
 	rc.set(findTextDummy, *this);
 	rc.bottom = rc.top + (size.cy * 10);
 
-	m_FindTextCombo.Create(m_hWnd, rc, _T("FINDTEXTCOMBO"), CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_CHILD | WS_VSCROLL | WS_VISIBLE | WS_TABSTOP, 0, IDC_FINDTEXT_COMBO, _T("Find"), IDC_FINDTEXT_DUMMY);
+	m_FindTextCombo.Create(m_hWnd, rc, _T("FINDTEXTCOMBO"), CBS_DROPDOWN | CBS_AUTOHSCROLL | CBS_NOINTEGRALHEIGHT | WS_CHILD | WS_VSCROLL | WS_VISIBLE | WS_TABSTOP, 0, IDC_FINDTEXT_COMBO, _T("Find"), IDC_FINDTEXT_DUMMY);
 	m_FindTextCombo.SetWindowPos(GetDlgItem(IDC_FINDTEXT_LABEL).m_hWnd, rc, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
 
 	CWindow replaceTextDummy(GetDlgItem(IDC_REPLACETEXT_DUMMY));
 	rc.set(replaceTextDummy, *this);
 	rc.bottom = rc.top + (size.cy * 10);
 
-	m_ReplaceTextCombo.Create(m_hWnd, rc, _T("REPLACETEXTCOMBO"), CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 0, IDC_REPLACETEXT_COMBO, _T("Replace"), IDC_REPLACETEXT_DUMMY);
+	m_ReplaceTextCombo.Create(m_hWnd, rc, _T("REPLACETEXTCOMBO"), CBS_DROPDOWN | CBS_AUTOHSCROLL | CBS_NOINTEGRALHEIGHT | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 0, IDC_REPLACETEXT_COMBO, _T("Replace"), IDC_REPLACETEXT_DUMMY);
 	m_ReplaceTextCombo.SetWindowPos(GetDlgItem(IDC_REPLACETEXT_LABEL).m_hWnd, rc, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
 
 	// Store the position of the second combo.
@@ -239,7 +239,7 @@ LRESULT CFindExDialog::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*l
 	rc.set(findWhereDummy, *this);
 	rc.bottom = rc.top + (size.cy * 10);
 
-	m_FindWhereCombo.Create(m_hWnd, rc, _T("FINDWHERECOMBO"), CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 0, IDC_FINDWHERE_COMBO,
+	m_FindWhereCombo.Create(m_hWnd, rc, _T("FINDWHERECOMBO"), CBS_DROPDOWN | CBS_AUTOHSCROLL | CBS_NOINTEGRALHEIGHT | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 0, IDC_FINDWHERE_COMBO,
 		IDC_FINDWHERE_DUMMY);
 	m_FindWhereCombo.SetWindowPos(GetDlgItem(IDC_FINDWHERE_LABEL).m_hWnd, rc, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
 
@@ -256,7 +256,7 @@ LRESULT CFindExDialog::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*l
 	rc.set(findTypeDummy, *this);
 	rc.bottom = rc.top + (size.cy * 10);
 
-	m_FindTypeCombo.Create(m_hWnd, rc, _T("FINDTYPECOMBO"), CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 0, IDC_FINDTYPE_COMBO,
+	m_FindTypeCombo.Create(m_hWnd, rc, _T("FINDTYPECOMBO"), CBS_DROPDOWN | CBS_AUTOHSCROLL | CBS_NOINTEGRALHEIGHT | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 0, IDC_FINDTYPE_COMBO,
 		_T("FindType"), IDC_FINDTYPE_DUMMY);
 	m_FindTypeCombo.SetFont(GetFont());
 	m_FindTypeCombo.SetWindowPos(GetDlgItem(IDC_FINDTYPE_DUMMY).m_hWnd, 0,0,0,0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW | SWP_NOACTIVATE);

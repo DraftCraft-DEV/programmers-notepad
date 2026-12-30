@@ -427,7 +427,7 @@ private:
 
 		rc.bottom = rc.top + TOOLBAR_COMBO_DROPLINES * sizeChar.cy;
 		
-		HWND hWndCombo =  m_SchemeCombo.Create(hWndOwner, rc, NULL, CBS_DROPDOWNLIST | CBS_AUTOHSCROLL | WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL, 0, IDC_SCHEMECOMBO);
+		HWND hWndCombo =  m_SchemeCombo.Create(hWndOwner, rc, NULL, CBS_DROPDOWNLIST | CBS_AUTOHSCROLL | CBS_NOINTEGRALHEIGHT | WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL, 0, IDC_SCHEMECOMBO);
 		hWndCombo;
 		ATLASSERT(hWndCombo != 0);
 		
@@ -461,7 +461,7 @@ private:
 		rc.right -= 1;
 
 		hWndCombo = m_FindCombo.Create(hWndOwner, rc, _T("FINDTEXTCOMBO"), 
-			CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL,
+			CBS_DROPDOWN | CBS_AUTOHSCROLL | CBS_NOINTEGRALHEIGHT | WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL,
 			0, IDC_FINDCOMBO, _T("FindToolbar"));
 		hWndCombo;
 		ATLASSERT(hWndCombo != 0);
