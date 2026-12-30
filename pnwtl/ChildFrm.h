@@ -318,6 +318,8 @@ public:
 	void MarkAll(extensions::ISearchOptions* options);
 	bool Replace(extensions::ISearchOptions* options);
 	int ReplaceAll(extensions::ISearchOptions* options);
+	bool ReplaceInOpenDocuments(extensions::ISearchOptions* options);
+	int ReplaceAllInOpenDocuments(extensions::ISearchOptions* options, int& skipped);
 	int GetPosition(EGPType type);
 	void SetPosStatus(CMultiPaneStatusBarCtrl&	stat);
 	bool OnSchemeChange(LPVOID pVoid);
@@ -381,6 +383,7 @@ private:
 	void resetSaveDir();
 	void setReadOnly(bool newValue, bool setAttributes);
 	void findNextWordUnderCursor(bool backwards);
+	bool findInOtherDocuments(extensions::ISearchOptions* options, bool forReplace);
 	void updateViewKeyBindings();
 	void splitSelectedView(bool horizontal);
 	void removeSplit(bool closeCurrent);

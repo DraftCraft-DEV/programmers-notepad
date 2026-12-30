@@ -877,7 +877,15 @@ bool CScintillaImpl::ReplaceOnce(extensions::ISearchOptions* pOptions)
 		pOptions->SetFound(false);
 	}
 
-	return FindNext(pOptions) != 0;
+	int result = FindNext(pOptions);
+	if (result == fnReachedStart)
+	{
+		// Back at the start, so the selection is still the text we just put in. Don't let 
+		// that be mistaken for a match and replaced again.
+		pOptions->SetFound(false);
+	}
+
+	return result != fnNotFound;
 }
 
 int CScintillaImpl::ReplaceAll(extensions::ISearchOptions* pOptions) 

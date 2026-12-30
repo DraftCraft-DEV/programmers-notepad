@@ -94,6 +94,7 @@ CFindExDialog::CFindExDialog() :
 	m_lastVisibleCB(-1),
 	m_bottom(-1),
 	m_pFnSLWA(NULL),
+	m_pLastEditor(NULL),
 	m_bInitialising(false),
 	m_bHiding(false)
 {
@@ -511,7 +512,24 @@ LRESULT CFindExDialog::OnReplaceClicked(WORD /*wNotifyCode*/, WORD /*wID*/, HWND
 	CChildFrame* pEditor = getCurrentEditorWnd();		
 		
 	if(pEditor)
-		pEditor->Replace(pOptions);
+	{
+		if(pOptions->GetFindTarget() == extensions::elwAllDocs)
+		{
+			bool found = pEditor->ReplaceInOpenDocuments(pOptions);
+
+			// We may have moved to another document, and the match there is a good one.
+			getCurrentEditorWnd();
+
+			if(!found)
+			{
+				MessageBox(LS(IDS_ALLFOUND), LS(IDR_MAINFRAME), MB_OK | MB_ICONINFORMATION);
+			}
+		}
+		else
+		{
+			pEditor->Replace(pOptions);
+		}
+	}
 
 	return 0;
 }
@@ -524,9 +542,19 @@ LRESULT CFindExDialog::OnReplaceAllClicked(WORD /*wNotifyCode*/, WORD /*wID*/, H
 		
 	if(pEditor)
 	{
-		int count = pEditor->ReplaceAll(pOptions);
+		int skipped = 0;
+		int count = pOptions->GetFindTarget() == extensions::elwAllDocs ?
+			pEditor->ReplaceAllInOpenDocuments(pOptions, skipped) :
+			pEditor->ReplaceAll(pOptions);
 		CString s;
 		s.Format(IDS_NREPLACEMENTS, count);
+		if(skipped > 0)
+		{
+			CString sSkipped;
+			sSkipped.Format(IDS_NREADONLYSKIPPED, skipped);
+			s += _T("\n");
+			s += sSkipped;
+		}
 		CString sTitle;
 		sTitle.LoadString(IDR_MAINFRAME);
 		MessageBox((LPCTSTR)s, sTitle, MB_OK | MB_ICONINFORMATION);
@@ -703,7 +731,8 @@ int CFindExDialog::doRegExpInsert(BXT::CComboBoxAC* pCB, LPCTSTR insert, CString
 
 bool CFindExDialog::editorChanged()
 {
-	return m_pLastEditor != getCurrentEditorWnd();
+	CChildFrame* lastEditor = m_pLastEditor;
+	return lastEditor != getCurrentEditorWnd();
 }
 
 void CFindExDialog::enableButtons()
@@ -723,6 +752,10 @@ FindNextResult CFindExDialog::findNext()
 	{
 		SearchOptions* pOptions = getOptions();
 		found = editor->FindNext(pOptions);
+
+		// We may have moved to another document, and the match there is a good one.
+		getCurrentEditorWnd();
+
 		g_Context.m_frame->GetWindow()->SendMessage(PN_UPDATEFINDTEXT,0,0);
 	}
 
@@ -1110,11 +1143,11 @@ void CFindExDialog::updateLayout()
 
 			CButton(GetDlgItem(IDC_CURRENTDOC_RADIO)).EnableWindow(TRUE);
 			CButton(GetDlgItem(IDC_INSELECTION_RADIO)).EnableWindow(TRUE);
-			CButton(GetDlgItem(IDC_ALLOPEN_RADIO)).EnableWindow(FALSE);
+			CButton(GetDlgItem(IDC_ALLOPEN_RADIO)).EnableWindow(TRUE);
 
 			restTop = m_group2Bottom + 12;
 
-			if(m_SearchWhere != extensions::elwCurrentDoc && m_SearchWhere != extensions::elwSelection)
+			if(m_SearchWhere != extensions::elwCurrentDoc && m_SearchWhere != extensions::elwAllDocs && m_SearchWhere != extensions::elwSelection)
 				m_SearchWhere = extensions::elwCurrentDoc;
 		}
 		break;

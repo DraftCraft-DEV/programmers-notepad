@@ -307,6 +307,7 @@
 #define IDB_BITMAP1                     342
 #define IDB_REDCLOSE                    342
 #define IDS_MODIFIED                    343
+#define IDS_NREADONLYSKIPPED            344
 #define IDI_OUTPUT                      343
 #define IDI_ICON4                       344
 #define IDI_FINDINFILES                 344

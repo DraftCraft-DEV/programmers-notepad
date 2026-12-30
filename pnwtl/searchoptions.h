@@ -20,6 +20,7 @@ public:
 	explicit SearchOptions() :
 		m_found(false),
 		m_noCursorMove(false),
+		m_findWhere(extensions::elwCurrentDoc),
 		m_inSelection(false),
 		m_matchWholeWord(false),
 		m_matchCase(false),
@@ -35,6 +36,7 @@ public:
 	explicit SearchOptions(const extensions::ISearchOptions& other) :
 		m_found(other.GetFound()),
 		m_noCursorMove(other.GetNoCursorMove()),
+		m_findWhere(other.GetFindTarget()),
 		m_inSelection(other.GetReplaceInSelection()),
 		m_matchWholeWord(other.GetMatchWholeWord()),
 		m_matchCase(other.GetMatchCase()),

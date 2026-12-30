@@ -31,6 +31,13 @@
 			</informaltable>
 		</section>
 		
+		<section><title>Searching all open documents</title>
+		<para>Select <guilabel>All open documents</guilabel> in the Find or Replace dialog to work on every 
+		open document. Find Next and Replace move on to the next document when the current one has no more
+		matches. Replace All changes every open document that is not read-only. Nothing is saved, and Undo
+		in a document takes back all of the replacements made there.</para>
+		</section>
+
 		<section><title>Replacing</title>
 		<para>To use text from regular expressions in your replace string you
 		need to use tagged expressions. To include the text of the first 

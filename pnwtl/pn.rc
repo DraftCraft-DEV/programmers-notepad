@@ -2048,6 +2048,7 @@ BEGIN
     IDS_DONOTDOWNLOAD       "Do &Not Download"
     IDS_ALLOPENFILES        "Open Files"
     IDS_ALLFOUND            "No more occurrences found in the specified set of documents."
+    IDS_NREADONLYSKIPPED    "%d read-only document(s) skipped."
     IDS_SAVEANDREMOVE       "&Save and Remove"
     IDS_DONOTREMOVE         "&Don't Remove"
     IDS_REMOVE              "&Remove"

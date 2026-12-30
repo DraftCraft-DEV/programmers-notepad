@@ -2657,42 +2657,92 @@ bool CChildFrame::Save(bool ctagsRefresh)
 FindNextResult CChildFrame::FindNext(extensions::ISearchOptions* options)
 {
 	FindNextResult result = (FindNextResult)GetTextView()->FindNext(options);
-	if (result == fnReachedStart && options->GetFindTarget() != extensions::elwAllDocs)
-	{
-		PNTaskDialogEx(m_hWnd, IDR_MAINFRAME, IDS_FINDLOOPED, _T(""), TDCBF_OK_BUTTON, TDT_INFORMATION_ICON, IDOK, TDF_ALLOW_DIALOG_CANCELLATION);
-	}
-	else if (result != fnFound && options->GetFindTarget() == extensions::elwAllDocs)
-	{
-		// Prevent each doc in turn from trying to look at the next one
-		options->SetFindTarget(extensions::elwCurrentDoc);
 
-		// Activate the next child window, and keep going until we find again
-		::SendMessage(GetParent(), WM_MDINEXT, 0, 0);
-		CChildFrame* pNext = FromHandle(GetCurrentEditor());
-		while (pNext != this)
+	if (options->GetFindTarget() != extensions::elwAllDocs)
+	{
+		if (result == fnReachedStart)
 		{
-			// See if this window contains our find text
-			if (pNext->FindNext(options) == fnFound)
-			{
-				result = fnFound;
-				break;
-			}
-			
-			// Move on to the next window
-			::SendMessage(GetParent(), WM_MDINEXT, 0, 0);
-			pNext = FromHandle(GetCurrentEditor());
+			PNTaskDialogEx(m_hWnd, IDR_MAINFRAME, IDS_FINDLOOPED, _T(""), TDCBF_OK_BUTTON, TDT_INFORMATION_ICON, IDOK, TDF_ALLOW_DIALOG_CANCELLATION);
 		}
-
-		options->SetFindTarget(extensions::elwAllDocs);
-
-		if (pNext == this)
+	}
+	else if (result == fnReachedStart || result == fnNotFound)
+	{
+		// This document is finished, see if any of the others have a match:
+		if (findInOtherDocuments(options, false))
 		{
-			// We went all the way around, and couldn't find anything:
+			result = fnFound;
+		}
+		else if (result == fnReachedStart)
+		{
+			// We went all the way around, and couldn't find anything new. If there was no match 
+			// at all then we return fnNotFound and the caller tells the user.
 			PNTaskDialogEx(m_hWnd, IDR_MAINFRAME, IDS_ALLFOUND, _T(""), TDCBF_OK_BUTTON, TDT_INFORMATION_ICON, IDOK, TDF_ALLOW_DIALOG_CANCELLATION);
 		}
 	}
 
 	return result;
+}
+
+/**
+ * Look for a match in each of the other open documents, starting with the next tab (or the
+ * previous one if searching backwards). The first document with a match is activated, with 
+ * the match selected.
+ *
+ * @param forReplace true to ignore documents that can't be changed.
+ * @return true if a match was found.
+ */
+bool CChildFrame::findInOtherDocuments(extensions::ISearchOptions* options, bool forReplace)
+{
+	DocumentList docs;
+	g_Context.m_frame->GetOpenDocuments(docs);
+
+	// Put the documents in the order we want to visit them, documents are listed in tab order:
+	std::list<CChildFrame*> frames;
+	std::list<CChildFrame*>::iterator insertAt = frames.end();
+	for (DocumentList::const_iterator i = docs.begin(); i != docs.end(); ++i)
+	{
+		CChildFrame* frame = (*i)->GetFrame();
+		if (frame == this)
+		{
+			// Everything after this document comes before everything we've already seen.
+			insertAt = frames.begin();
+		}
+		else if (frame != NULL)
+		{
+			frames.insert(insertAt, frame);
+		}
+	}
+
+	if (options->GetSearchBackwards())
+	{
+		frames.reverse();
+	}
+
+	for (std::list<CChildFrame*>::const_iterator j = frames.begin(); j != frames.end(); ++j)
+	{
+		CTextView* view = (*j)->GetTextView();
+		if (view == NULL || (forReplace && view->GetReadOnly()))
+		{
+			continue;
+		}
+
+		int result = view->FindNext(options);
+		if (result == fnReachedStart)
+		{
+			// The match is where an earlier search of that document began. We're only now getting
+			// back to the document so it still counts, searching again selects it.
+			result = view->FindNext(options);
+		}
+
+		if (result == fnFound)
+		{
+			::SendMessage(GetParent(), WM_MDIACTIVATE, reinterpret_cast<WPARAM>((*j)->m_hWnd), 0);
+			return true;
+		}
+	}
+
+	options->SetFound(false);
+	return false;
 }
 
 void CChildFrame::MarkAll(extensions::ISearchOptions* options)
@@ -2723,6 +2773,85 @@ bool CChildFrame::Replace(extensions::ISearchOptions* options)
 int CChildFrame::ReplaceAll(extensions::ISearchOptions* options)
 {
 	return GetTextView()->ReplaceAll(options);
+}
+
+/**
+ * Replace the current match and move on to the next one, which may be in another document. If 
+ * there's no current match then this just finds one, so that nothing is replaced unseen.
+ *
+ * @return true if there is another match to replace.
+ */
+bool CChildFrame::ReplaceInOpenDocuments(extensions::ISearchOptions* options)
+{
+	CTextView* view = GetTextView();
+	if (!view->GetReadOnly())
+	{
+		if (options->GetFound())
+		{
+			view->ReplaceOnce(options);
+		}
+		else
+		{
+			if (!options->GetSearchBackwards())
+			{
+				// Start at the selection rather than after it, it may well be a match.
+				int start = view->GetSelectionStart();
+				view->SetSel(start, start);
+			}
+
+			if (view->FindNext(options) == fnReachedStart)
+			{
+				view->FindNext(options);
+			}
+		}
+
+		if (options->GetFound())
+		{
+			return true;
+		}
+	}
+
+	return findInOtherDocuments(options, true);
+}
+
+/**
+ * Replace every match in every open document. Each document gets a single undo step, and 
+ * nothing is saved.
+ *
+ * @param skipped set to the number of documents skipped because they are read-only.
+ * @return the number of replacements.
+ */
+int CChildFrame::ReplaceAllInOpenDocuments(extensions::ISearchOptions* options, int& skipped)
+{
+	int count = 0;
+	skipped = 0;
+
+	DocumentList docs;
+	g_Context.m_frame->GetOpenDocuments(docs);
+
+	for (DocumentList::const_iterator i = docs.begin(); i != docs.end(); ++i)
+	{
+		CChildFrame* frame = (*i)->GetFrame();
+		CTextView* view = frame != NULL ? frame->GetTextView() : NULL;
+		if (view == NULL)
+		{
+			continue;
+		}
+
+		if (view->GetReadOnly())
+		{
+			++skipped;
+		}
+		else
+		{
+			count += view->ReplaceAll(options);
+		}
+	}
+
+	// Whatever was found before has gone.
+	options->SetFound(false);
+
+	return count;
 }
 
 int CChildFrame::GetPosition(EGPType type)
