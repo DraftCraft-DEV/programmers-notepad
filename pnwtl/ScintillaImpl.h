@@ -49,6 +49,8 @@ public:
 	virtual int FindNext(extensions::ISearchOptions* pOptions);
 	virtual bool ReplaceOnce(extensions::ISearchOptions* pOptions);
 	virtual int ReplaceAll(extensions::ISearchOptions* pOptions);
+	void ReplaceFound(extensions::ISearchOptions* pOptions);
+	void ResetFindStart();
 	int FindAll(extensions::ISearchOptions* pOptions, MatchHandlerFn matchHandler);
 	int FindAll(int start, int end, extensions::ISearchOptions* pOptions, MatchHandlerFn matchHandler);
 	//void HighlightAll(SFindOptions* pOptions); - doesn't work with all schemes...

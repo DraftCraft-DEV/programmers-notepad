@@ -383,7 +383,8 @@ private:
 	void resetSaveDir();
 	void setReadOnly(bool newValue, bool setAttributes);
 	void findNextWordUnderCursor(bool backwards);
-	bool findInOtherDocuments(extensions::ISearchOptions* options, bool forReplace);
+	FindNextResult findInOpenDocuments(extensions::ISearchOptions* options, bool forReplace);
+	static void forgetSearch(CChildFrame* closing);
 	void updateViewKeyBindings();
 	void splitSelectedView(bool horizontal);
 	void removeSplit(bool closeCurrent);

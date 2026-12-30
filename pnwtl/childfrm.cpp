@@ -9,6 +9,7 @@
  */
 
 #include "stdafx.h"
+#include <set>
 #include "resource.h"
 #include "childfrm.h"
 #include "tools.h"
@@ -113,6 +114,8 @@ CChildFrame::CChildFrame(DocumentPtr doc, CommandDispatch* commands, TextClips::
 
 CChildFrame::~CChildFrame()
 {
+	forgetSearch(this);
+
 	if( ToolOwner::HasInstance() )
 	{
 		// Can't afford to wait, no "completed" events will get through...
@@ -2654,45 +2657,224 @@ bool CChildFrame::Save(bool ctagsRefresh)
 ////////////////////////////////////////////////////
 // Editor Window Methods	
 
-FindNextResult CChildFrame::FindNext(extensions::ISearchOptions* options)
-{
-	FindNextResult result = (FindNextResult)GetTextView()->FindNext(options);
+namespace {
 
-	if (options->GetFindTarget() != extensions::elwAllDocs)
+/**
+ * A search through all open documents. Each document is searched once: from the selection to the
+ * end, and then from the top back to where we started. Remembering which documents are finished
+ * is what stops us going around for ever, or replacing our own replacement text.
+ */
+class OpenDocumentsSearch
+{
+public:
+	OpenDocumentsSearch() : m_active(false), m_forReplace(false), m_backwards(false), m_flags(0), m_foundAny(false),
+		m_current(NULL), m_wrapped(false), m_limit(0), m_matchStart(0), m_matchEnd(0) {}
+
+	void Start(extensions::ISearchOptions* options, bool forReplace)
 	{
-		if (result == fnReachedStart)
+		m_active = true;
+		m_forReplace = forReplace;
+		m_backwards = options->GetSearchBackwards();
+		m_flags = getFlags(options);
+		m_findText = options->GetFindText();
+		m_foundAny = false;
+		m_finished.clear();
+	}
+
+	void Stop() { m_active = false; }
+
+	/// Is this search still the one the user is asking for?
+	bool Continues(CChildFrame* frame, extensions::ISearchOptions* options, bool forReplace) const
+	{
+		return m_forReplace == forReplace && isSameSearch(frame, options);
+	}
+
+	/// Is the selection still the match that we found?
+	bool IsMatchSelected(CChildFrame* frame, CTextView* view, extensions::ISearchOptions* options) const
+	{
+		return options->GetFound() && isSameSearch(frame, options) &&
+			view->GetSelectionStart() == m_matchStart && view->GetSelectionEnd() == m_matchEnd;
+	}
+
+	void EnterDocument(CChildFrame* frame, int limit)
+	{
+		m_current = frame;
+		m_wrapped = false;
+		m_limit = limit;
+	}
+
+	void EnterDocument(CChildFrame* frame, CTextView* view)
+	{
+		EnterDocument(frame, static_cast<int>(m_backwards ? view->GetSelectionStart() : view->GetSelectionEnd()));
+	}
+
+	/// Find the next match in the current document, fnNotFound when we've seen them all.
+	int FindNext(CTextView* view, extensions::ISearchOptions* options)
+	{
+		int selStart = view->GetSelectionStart();
+		int selEnd = view->GetSelectionEnd();
+
+		int result = find(view, options, false);
+		if (result == fnNotFound && !m_wrapped)
 		{
-			PNTaskDialogEx(m_hWnd, IDR_MAINFRAME, IDS_FINDLOOPED, _T(""), TDCBF_OK_BUTTON, TDT_INFORMATION_ICON, IDOK, TDF_ALLOW_DIALOG_CANCELLATION);
+			m_wrapped = true;
+			result = find(view, options, true);
+		}
+
+		if (result == fnFound)
+		{
+			m_matchStart = view->GetSelectionStart();
+			m_matchEnd = view->GetSelectionEnd();
+
+			if (m_wrapped && (m_backwards ? m_matchEnd < m_limit : m_matchStart >= m_limit))
+			{
+				// Back where we started, put things back as they were.
+				view->SetSel(selStart, selEnd);
+				options->SetFound(false);
+				return fnNotFound;
+			}
+
+			m_foundAny = true;
+		}
+
+		return result;
+	}
+
+	void Replace(CTextView* view, extensions::ISearchOptions* options)
+	{
+		int length = view->GetLength();
+		view->ReplaceFound(options);
+
+		// Keep the place where we started in step with the text around it:
+		if (m_backwards ? m_matchEnd <= m_limit : m_matchStart < m_limit)
+		{
+			m_limit += view->GetLength() - length;
 		}
 	}
-	else if (result == fnReachedStart || result == fnNotFound)
+
+	void SetFinished(CChildFrame* frame) { m_finished.insert(frame); }
+	bool IsFinished(CChildFrame* frame) const { return m_finished.find(frame) != m_finished.end(); }
+	bool GetFoundAny() const { return m_foundAny; }
+
+	void Forget(CChildFrame* frame)
 	{
-		// This document is finished, see if any of the others have a match:
-		if (findInOtherDocuments(options, false))
+		m_finished.erase(frame);
+		if (m_current == frame)
 		{
-			result = fnFound;
+			m_current = NULL;
+			m_active = false;
 		}
-		else if (result == fnReachedStart)
+	}
+
+private:
+	static int getFlags(extensions::ISearchOptions* options)
+	{
+		return (options->GetMatchWholeWord() ? 1 : 0) | (options->GetMatchCase() ? 2 : 0) |
+			(options->GetUseRegExp() ? 4 : 0) | (options->GetUseSlashes() ? 8 : 0);
+	}
+
+	bool isSameSearch(CChildFrame* frame, extensions::ISearchOptions* options) const
+	{
+		return m_active && m_current == frame && m_backwards == options->GetSearchBackwards() &&
+			m_flags == getFlags(options) && m_findText == options->GetFindText();
+	}
+
+	static int find(CTextView* view, extensions::ISearchOptions* options, bool loop)
+	{
+		bool oldLoop = options->GetLoopOK();
+		options->SetLoopOK(loop);
+		view->ResetFindStart();
+		int result = view->FindNext(options);
+		options->SetLoopOK(oldLoop);
+		return result;
+	}
+
+	bool					m_active;
+	bool					m_forReplace;
+	bool					m_backwards;
+	int						m_flags;
+	std::wstring			m_findText;
+	bool					m_foundAny;
+	std::set<CChildFrame*>	m_finished;
+
+	// The document we're in:
+	CChildFrame*			m_current;
+	bool					m_wrapped;
+	int						m_limit;
+	int						m_matchStart;
+	int						m_matchEnd;
+};
+
+OpenDocumentsSearch s_openDocumentsSearch;
+
+}
+
+void CChildFrame::forgetSearch(CChildFrame* closing)
+{
+	s_openDocumentsSearch.Forget(closing);
+}
+
+FindNextResult CChildFrame::FindNext(extensions::ISearchOptions* options)
+{
+	if (options->GetFindTarget() == extensions::elwAllDocs)
+	{
+		FindNextResult allResult = findInOpenDocuments(options, false);
+		if (allResult == fnReachedStart)
 		{
-			// We went all the way around, and couldn't find anything new. If there was no match 
-			// at all then we return fnNotFound and the caller tells the user.
+			// We went all the way around. If there was no match at all then we return
+			// fnNotFound and the caller tells the user.
 			PNTaskDialogEx(m_hWnd, IDR_MAINFRAME, IDS_ALLFOUND, _T(""), TDCBF_OK_BUTTON, TDT_INFORMATION_ICON, IDOK, TDF_ALLOW_DIALOG_CANCELLATION);
 		}
+
+		return allResult;
+	}
+
+	FindNextResult result = (FindNextResult)GetTextView()->FindNext(options);
+	if (result == fnReachedStart)
+	{
+		PNTaskDialogEx(m_hWnd, IDR_MAINFRAME, IDS_FINDLOOPED, _T(""), TDCBF_OK_BUTTON, TDT_INFORMATION_ICON, IDOK, TDF_ALLOW_DIALOG_CANCELLATION);
 	}
 
 	return result;
 }
 
 /**
- * Look for a match in each of the other open documents, starting with the next tab (or the
- * previous one if searching backwards). The first document with a match is activated, with 
- * the match selected.
+ * Find the next match in this document, or when it's finished in each of the other open documents
+ * in turn, starting with the next tab (or the previous one if searching backwards). The document
+ * with the match is activated, with the match selected.
  *
  * @param forReplace true to ignore documents that can't be changed.
- * @return true if a match was found.
+ * @return fnReachedStart when every match has been seen, fnNotFound if there weren't any.
  */
-bool CChildFrame::findInOtherDocuments(extensions::ISearchOptions* options, bool forReplace)
+FindNextResult CChildFrame::findInOpenDocuments(extensions::ISearchOptions* options, bool forReplace)
 {
+	OpenDocumentsSearch& search = s_openDocumentsSearch;
+	CTextView* view = GetTextView();
+
+	if (!search.Continues(this, options, forReplace))
+	{
+		if (forReplace && !options->GetSearchBackwards())
+		{
+			// Start at the selection rather than after it, it may well be a match.
+			int start = view->GetSelectionStart();
+			view->SetSel(start, start);
+		}
+
+		search.Start(options, forReplace);
+		search.EnterDocument(this, view);
+	}
+
+	if (!forReplace || !view->GetReadOnly())
+	{
+		int result = search.FindNext(view, options);
+		if (result != fnNotFound)
+		{
+			return static_cast<FindNextResult>(result);
+		}
+	}
+
+	search.SetFinished(this);
+
 	DocumentList docs;
 	g_Context.m_frame->GetOpenDocuments(docs);
 
@@ -2720,29 +2902,25 @@ bool CChildFrame::findInOtherDocuments(extensions::ISearchOptions* options, bool
 
 	for (std::list<CChildFrame*>::const_iterator j = frames.begin(); j != frames.end(); ++j)
 	{
-		CTextView* view = (*j)->GetTextView();
-		if (view == NULL || (forReplace && view->GetReadOnly()))
+		CTextView* other = (*j)->GetTextView();
+		if (other == NULL || search.IsFinished(*j) || (forReplace && other->GetReadOnly()))
 		{
 			continue;
 		}
 
-		int result = view->FindNext(options);
-		if (result == fnReachedStart)
-		{
-			// The match is where an earlier search of that document began. We're only now getting
-			// back to the document so it still counts, searching again selects it.
-			result = view->FindNext(options);
-		}
-
-		if (result == fnFound)
+		search.EnterDocument(*j, other);
+		if (search.FindNext(other, options) == fnFound)
 		{
 			::SendMessage(GetParent(), WM_MDIACTIVATE, reinterpret_cast<WPARAM>((*j)->m_hWnd), 0);
-			return true;
+			return fnFound;
 		}
+
+		search.SetFinished(*j);
 	}
 
+	search.Stop();
 	options->SetFound(false);
-	return false;
+	return search.GetFoundAny() ? fnReachedStart : fnNotFound;
 }
 
 void CChildFrame::MarkAll(extensions::ISearchOptions* options)
@@ -2783,35 +2961,22 @@ int CChildFrame::ReplaceAll(extensions::ISearchOptions* options)
  */
 bool CChildFrame::ReplaceInOpenDocuments(extensions::ISearchOptions* options)
 {
+	OpenDocumentsSearch& search = s_openDocumentsSearch;
 	CTextView* view = GetTextView();
-	if (!view->GetReadOnly())
+
+	if (!view->GetReadOnly() && search.IsMatchSelected(this, view, options))
 	{
-		if (options->GetFound())
+		if (!search.Continues(this, options, true))
 		{
-			view->ReplaceOnce(options);
-		}
-		else
-		{
-			if (!options->GetSearchBackwards())
-			{
-				// Start at the selection rather than after it, it may well be a match.
-				int start = view->GetSelectionStart();
-				view->SetSel(start, start);
-			}
-
-			if (view->FindNext(options) == fnReachedStart)
-			{
-				view->FindNext(options);
-			}
+			// Found with Find Next, this match is where replacing starts:
+			search.Start(options, true);
+			search.EnterDocument(this, static_cast<int>(options->GetSearchBackwards() ? view->GetSelectionEnd() + 1 : view->GetSelectionStart()));
 		}
 
-		if (options->GetFound())
-		{
-			return true;
-		}
+		search.Replace(view, options);
 	}
 
-	return findInOtherDocuments(options, true);
+	return findInOpenDocuments(options, true) == fnFound;
 }
 
 /**
@@ -2850,6 +3015,7 @@ int CChildFrame::ReplaceAllInOpenDocuments(extensions::ISearchOptions* options, 
 
 	// Whatever was found before has gone.
 	options->SetFound(false);
+	s_openDocumentsSearch.Stop();
 
 	return count;
 }

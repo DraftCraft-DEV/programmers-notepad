@@ -833,7 +833,19 @@ int CScintillaImpl::FindAll(int start, int end, extensions::ISearchOptions* pOpt
 	return fnReachedStart;
 }
 
-bool CScintillaImpl::ReplaceOnce(extensions::ISearchOptions* pOptions)
+/**
+ * Forget where the last search began, the next FindNext starts a new search from the selection.
+ */
+void CScintillaImpl::ResetFindStart()
+{
+	lastFindDetails.findPhrase = _T("");
+	lastFindDetails.result = fnNotFound;
+}
+
+/**
+ * Replace the match that was just found, if there is one, without looking for another.
+ */
+void CScintillaImpl::ReplaceFound(extensions::ISearchOptions* pOptions)
 {
 	if(pOptions->GetFound()) 
 	{
@@ -876,6 +888,11 @@ bool CScintillaImpl::ReplaceOnce(extensions::ISearchOptions* pOptions)
 		
 		pOptions->SetFound(false);
 	}
+}
+
+bool CScintillaImpl::ReplaceOnce(extensions::ISearchOptions* pOptions)
+{
+	ReplaceFound(pOptions);
 
 	int result = FindNext(pOptions);
 	if (result == fnReachedStart)
