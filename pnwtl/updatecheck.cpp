@@ -201,7 +201,7 @@ namespace Updates {
  */
 void CheckForUpdates(HWND notifyWnd)
 {
-	if (!OPTIONS->Get(PNSK_GENERAL, _T("CheckForUpdates"), true))
+	if (!OPTIONS->Get(PNSK_GENERAL, _T("CheckForUpdates"), false))
 	{
 		return;
 	}
